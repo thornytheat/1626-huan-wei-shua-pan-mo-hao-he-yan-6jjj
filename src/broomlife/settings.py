@@ -31,3 +31,9 @@ FIELD_BOUNDS = {
     "compatible": (0, 1),
 }
 CRITICAL_FIELDS = frozenset(("compatible", "hours", "service_at"))
+# 轻量曲线最多保留的曲线点数量。
+LIGHT_CURVE_LIMIT = 12
+# 磨耗预测刚好压线仍算未过门槛，只有严格高于该值才触发换盘判断。
+WEAR_THRESHOLD = 9.5
+# 独立回放中单笔磨耗预测允许的最大偏差（mm）。
+WEAR_TOLERANCE = 0.3

@@ -11,6 +11,8 @@ from .sweep_duty.service import (
     trace,
 )
 from .wear_isotonic.service import fit, forecast_card
+from .wear_isotonic.acceptance import accept_curve, card as curve_card
+from .wear_isotonic.light import compress
 from .route_holdout.service import backcheck, score_card, split
 from .road_mix.service import decide, readiness, review, shift_alerts
 from .spare_recheck.service import (
@@ -40,7 +42,19 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
     signals = [encode(row, bank) for row in intake.observations]
     history = [encode(row, bank) for row in training_snapshot.observations]
     model = fit(history, known_labels(training_snapshot, bounds.train_before - 1))
-    assessment = backcheck(signals, intake, bounds, model)
+    # 压缩曲线只用训练记录确定；是否承担在线推理由独立回放验收决定。
+    curve = compress(model.state) if model.state is not None else None
+    replay = [
+        item
+        for item in signals
+        if bounds.calibrate_before <= item.record.day < bounds.validate_before
+        and item.record.arrived <= bounds.snapshot - 1
+    ]
+    acceptance = accept_curve(replay, model, curve)
+    # 在线推理与回放验收使用同一条曲线；验收失败时整班沿用原曲线。
+    online = replace(model, curve=curve) if acceptance.accepted else model
+    assessment = backcheck(signals, intake, bounds, online)
+
     # 候选只用在快照日已入账的单据，候选结果标签不参与得分。
     ready = [
         item for item in signals if bounds.validate_before <= item.record.day <= as_of
@@ -56,7 +70,7 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
     details = {}
     for signal in ready:
         rules = decide(signal, shifts, assessment.test_passed, history)
-        estimate = score_card(model, assessment, signal)
+        estimate = score_card(online, assessment, signal)
         fields = signal.record.reported
         filled = {
             key: (max(lo, 0.0) if key in CRITICAL_FIELDS else (lo + hi) / 2)
@@ -95,7 +109,8 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
         intake=intake,
         assessment=assessment,
         drift=shifts,
-        model=forecast_card(model, ready, bank),
+        model=forecast_card(online, ready, bank),
+        curve=curve_card(acceptance, curve or ()),
         signals={
             "ranges": ranges(ready),
             "reference_coverage": fit_audit(ready, bank),

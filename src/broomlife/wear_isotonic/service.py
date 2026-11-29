@@ -7,7 +7,8 @@ from ..sweep_duty.contracts import Signal
 from ..settings import MODEL_LABEL, TARGET
 from .challenge import score_distribution, stress_row
 from .contracts import Fit, LearningRow
-from .estimator import explain, infer, train
+from .estimator import explain, infer, load, train
+from .light import predict as light_predict
 
 
 MIN_SUPPORT = 24
@@ -78,13 +79,19 @@ def score(model: Fit, signal: Signal, *, baseline: bool = False) -> float:
     reference = model.by_group.get(signal.record.group, model.incumbent)
     if baseline or model.state is None:
         return bound(reference)
-    estimate = infer(model.state, signal)
+    # 轻量曲线只在通过独立回放验收后才承载在线推理。
+    if model.curve is not None:
+        estimate = light_predict(model.curve, load(signal))
+    else:
+        estimate = infer(model.state, signal)
     return bound(estimate if isfinite(estimate) else reference)
 
 
 def forecast_card(model, candidates, bank):
+    basis = "light_curve" if model.curve is not None else "original_curve"
     return {
         **card(model),
+        "forecast_basis": basis,
         "forecast_summary": score_distribution(model, candidates, score),
         "stress": stress_row(model, candidates[0], bank, score) if candidates else None,
     }

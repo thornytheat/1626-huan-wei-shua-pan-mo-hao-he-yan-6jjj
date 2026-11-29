@@ -1,6 +1,6 @@
 from math import ceil
 
-from ..settings import ACTION_LABEL, FIELD_BOUNDS
+from ..settings import ACTION_LABEL, FIELD_BOUNDS, WEAR_THRESHOLD
 from .contracts import Request
 
 
@@ -19,7 +19,7 @@ def project_request(card, gate, calendar_day=None) -> Request:
     compatible = values["compatible"]
     score = card.estimate if gate.allowed else card.prior
     blocked = compatible < 1 or service_at < 26
-    priority = max(0, score - 9.5) * (1 + grit / 35)
+    priority = max(0, score - WEAR_THRESHOLD) * (1 + grit / 35)
     units = 1 + int(downforce > 150) + int(rpm > 175)
     status = "candidate"
     reason = "RULE_ELIGIBLE"

@@ -13,4 +13,6 @@
 - `road_mix`
 - `spare_recheck`
 
+`/api/modules/wear_isotonic` 的 `model` 段给出训练卡片；`model.forecast_basis` 为 `light_curve` 或 `original_curve`，`model.curve` 给出轻量曲线的曲线点、回放笔数、最大偏差、超容差单据与换盘判断变化。
+
 `GET /api/decisions.csv` 导出本次候选。`POST /api/releases` 接受规划请求的原参数及 `expected_generation`、`run_id`。重试同一个运行标识返回原版本，试图用过期版本登记其他方案返回 409。

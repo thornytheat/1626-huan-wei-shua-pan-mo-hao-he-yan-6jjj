@@ -3,7 +3,7 @@ from itertools import groupby
 from math import fsum
 
 
-def _load(signal):
+def load(signal):
     duty, pressure, sand, coarse = signal.vector
     return duty + max(0.0, 0.16 * pressure + 0.10 * sand + 0.04 * coarse)
 
@@ -22,7 +22,7 @@ def pool_violations(loads):
 
 
 def train(rows):
-    pools = pool_violations((_load(row.signal), row.y) for row in rows)
+    pools = pool_violations((load(row.signal), row.y) for row in rows)
     anchors = tuple((start + end) / 2 for start, end, _, _ in pools)
     return {
         "pools": pools,
@@ -31,8 +31,7 @@ def train(rows):
     }
 
 
-def infer(state, signal):
-    loading = _load(signal)
+def infer_load(state, loading):
     pivots, pools = state["anchors"], state["pools"]
     index = bisect_left(pivots, loading)
     if index == 0:
@@ -42,6 +41,10 @@ def infer(state, signal):
     width = pivots[index] - pivots[index - 1]
     fraction = (loading - pivots[index - 1]) / width
     return pools[index - 1][2] * (1 - fraction) + pools[index][2] * fraction
+
+
+def infer(state, signal):
+    return infer_load(state, load(signal))
 
 
 def explain(state):

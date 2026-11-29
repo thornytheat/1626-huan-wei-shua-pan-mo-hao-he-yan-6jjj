@@ -30,3 +30,5 @@ class Fit:
     by_group: dict[str, float]
     training_cases: tuple[str, ...]
     warnings: tuple[str, ...]
+    # 通过独立回放验收的轻量曲线；为空时在线推理使用原曲线。
+    curve: tuple[tuple[float, float], ...] | None = None

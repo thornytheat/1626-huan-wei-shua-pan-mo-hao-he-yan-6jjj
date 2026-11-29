@@ -8,7 +8,7 @@ from .roster import build_schedule, handover_notes
 
 
 def compile_delivery(
-    *, snapshot, plan, intake, assessment, drift, model, signals, details
+    *, snapshot, plan, intake, assessment, drift, model, signals, details, curve
 ):
     verify(plan)
     states, causes, groups = counts(plan)
@@ -49,7 +49,7 @@ def compile_delivery(
             "reasons": dict(counts_by_stream),
             "exceptions": [asdict(issue) for issue in intake.rejections],
         },
-        "model": model,
+        "model": {**model, "curve": curve},
         "evaluation": assessment.report,
         "evaluation_passed": assessment.test_passed,
         "drift": {
